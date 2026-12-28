@@ -298,9 +298,7 @@
         {
           "MapForActions": [
             "Create",
-            "Update",
-            "Enable",
-            "Disable"
+            "Update"
           ],
           "MappingMode": "Fixed",
           "Value": "\"Managed by HelloID\"",

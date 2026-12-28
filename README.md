@@ -21,6 +21,7 @@
 			- [Field mapping](#field-mapping)
 		- [Account Reference](#account-reference)
 	- [Remarks](#remarks)
+		- [Delete action and reconciliation](#delete-action-and-reconciliation)
 	- [Setup the connector](#setup-the-connector)
 		- [Remove attributes when updating a Topdesk person instead of correlating](#remove-attributes-when-updating-a-topdesk-person-instead-of-correlating)
 		- [Disable department, budgetholder or manager](#disable-department-budgetholder-or-manager)
@@ -35,14 +36,14 @@
 ## Introduction
 
 Supported features:
-| Feature                                   | Supported | Actions                                 | Remarks                                                                                                                                   |
-| ----------------------------------------- | --------- | --------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| **Account Lifecycle**                     | ✅         | Create, Update, Enable, Disable, Delete |                                                                                                                                           |
-| **Permissions**                           | ✅         | Retrieve, Grant, Revoke                 | Creating changes and incidents                                                                                                            |
-| **Resources**                             | ✅         | -                                       |                                                                                                                                           |
-| **Entitlement Import: Accounts**          | ✅         | -                                       |                                                                                                                                           |
-| **Entitlement Import: Permissions**       | ❌         |                                         |                                                                                                                                           |
-| **Governance Reconciliation Resolutions** | ✅         | Disable, Delete                         | Delete is treated as a disable action with the option to update values. Please adjust the configuration accordingly in the delete script. |
+| Feature                                   | Supported | Actions                                 | Remarks                                                                                                            |
+| ----------------------------------------- | --------- | --------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| **Account Lifecycle**                     | ✅         | Create, Update, Enable, Disable, Delete |                                                                                                                    |
+| **Permissions**                           | ✅         | Retrieve, Grant, Revoke                 | Creating changes and incidents                                                                                     |
+| **Resources**                             | ✅         | -                                       |                                                                                                                    |
+| **Entitlement Import: Accounts**          | ✅         | -                                       |                                                                                                                    |
+| **Entitlement Import: Permissions**       | ❌         |                                         |                                                                                                                    |
+| **Governance Reconciliation Resolutions** | ✅         | Disable, Delete                         | Delete updates and archives the person. See [Delete action and reconciliation](#delete-action-and-reconciliation). |
 
 ## Getting started
 
@@ -153,6 +154,48 @@ The field mapping can be imported by using the [_fieldMapping.json_](./fieldMapp
 The account reference is populated with the property `id` property from _HelloID-Conn-Prov-Target-Topdesk_
 
 ## Remarks
+
+### Delete action and reconciliation
+
+The delete action does not remove the person from Topdesk. It updates the person with the values below and then archives the person. If the person is already archived but the values differ, the person is temporarily unarchived for the update.
+
+| Topdesk field        | Default value on delete |
+| -------------------- | ----------------------- |
+| `email`              | _empty_                 |
+| `networkLoginName`   | _empty_                 |
+| `tasLoginName`       | _empty_                 |
+| `mainframeLoginName` | `Deleted by HelloID`    |
+
+Where these values come from depends on what triggers the delete:
+
+- **Regular delete:** the values come from the `Delete` action in the [field mapping](./fieldMapping.json).
+- **Delete from reconciliation:** the field mapping is not used. The values are set in the script, in the `reconciliation` block at the start of the `#region lookup` section in [_delete.ps1_](./delete.ps1):
+
+```powershell
+    if ($actionContext.Origin -eq 'reconciliation') {
+        $data = [pscustomobject]@{ 
+            email              = ''
+            networkLoginName   = ''
+            tasLoginName       = ''
+            mainframeLoginName = 'Deleted by HelloID'
+        }
+        $actionContext | Add-Member -MemberType NoteProperty -Name 'data' -Value $data -Force
+    }
+```
+
+Because the person still exists in Topdesk after a delete, the account import would normally keep returning it. To prevent deleted persons from showing up in reconciliation again, [_import.ps1_](./import.ps1) skips every person whose `mainframeLoginName` is `Deleted by HelloID`:
+
+```powershell
+    $existingAccounts = $existingAccounts | Where-Object {$_.mainframeLoginName -ne 'Deleted by HelloID'}
+```
+
+> [!IMPORTANT]
+> If you use a different field or value to mark deleted persons, change it in all three places: the `Delete` action in the field mapping, the `reconciliation` block in `delete.ps1` and the filter in `import.ps1` (including the field that is added to `$importFields`). Otherwise deleted persons keep showing up in reconciliation.
+
+> [!NOTE]
+> The disable action only archives the person and does not set `Deleted by HelloID`. A disabled person is therefore still imported, as a disabled account.
+>
+> The filter only looks at `mainframeLoginName`. A deleted person who is manually unarchived in Topdesk stays hidden from the import until the value changes. With the default field mapping, the create and update actions set it to `Managed by HelloID`.
 
 ## Setup the connector
 
