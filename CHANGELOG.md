@@ -7,7 +7,6 @@ All notable changes to this project will be documented in this file. The format 
 ### Changed
 - `delete.ps1` now sets `mainframeLoginName` to `Deleted by HelloID` by default when the delete is triggered by reconciliation (previously a commented-out example)
 - `import.ps1` now skips persons with `mainframeLoginName` set to `Deleted by HelloID` by default (previously a commented-out example)
-- `mainframeLoginName` in `fieldMapping.json` is no longer mapped for the `Enable` and `Disable` actions
 - Updated `README.md` with an explanation of the delete action and reconciliation
 
 ## [3.5.6] - 05-11-2026
