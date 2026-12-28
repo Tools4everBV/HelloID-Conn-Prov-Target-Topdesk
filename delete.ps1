@@ -272,10 +272,10 @@ try {
 
     if ($actionContext.Origin -eq 'reconciliation') {
         $data = [pscustomobject]@{ 
-            email            = ''
-            networkLoginName = ''
-            tasLoginName     = ''
-            # mainframeLoginName = 'Deleted by HelloID'
+            email              = ''
+            networkLoginName   = ''
+            tasLoginName       = ''
+            mainframeLoginName = 'Deleted by HelloID'
         }
         $actionContext | Add-Member -MemberType NoteProperty -Name 'data' -Value $data -Force
 
